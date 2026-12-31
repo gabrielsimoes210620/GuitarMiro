@@ -1,0 +1,385 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Public player profile stored for leaderboards and chart attribution (no PII email/phone).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the player.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Public display name shown in rankings and songs.",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "photoURL": {
+          "type": "string",
+          "description": "Optional avatar URL.",
+          "maxLength": 512
+        },
+        "totalScore": {
+          "type": "integer",
+          "description": "Cumulative score across recorded runs."
+        },
+        "songsPlayed": {
+          "type": "integer",
+          "description": "Total completed songs."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of profile creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last profile update."
+        }
+      },
+      "required": ["uid", "displayName", "totalScore", "songsPlayed", "createdAt", "updatedAt"]
+    },
+    "Song": {
+      "title": "Song",
+      "description": "Lightweight song catalog document designed for paginated listing across thousands of tracks.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Song title."
+        },
+        "artist": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Artist or composer name."
+        },
+        "genre": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Musical genre label."
+        },
+        "bpm": {
+          "type": "number",
+          "description": "Primary tempo in beats per minute (40-320)."
+        },
+        "durationSec": {
+          "type": "number",
+          "description": "Track duration in seconds (5-900)."
+        },
+        "difficulties": {
+          "type": "array",
+          "description": "Bounded list of available difficulty identifiers (easy, medium, hard, expert)."
+        },
+        "source": {
+          "type": "string",
+          "enum": ["official", "community", "ai"],
+          "description": "Origin of the chart."
+        },
+        "ownerUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the creator who published the song."
+        },
+        "ownerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "Display name of the creator."
+        },
+        "playCount": {
+          "type": "integer",
+          "description": "Number of times played."
+        },
+        "searchTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 220,
+          "description": "Lowercase searchable text combining title and artist."
+        },
+        "youtubeVideoId": {
+          "type": "string",
+          "minLength": 11,
+          "maxLength": 11,
+          "pattern": "^[a-zA-Z0-9_\\-]{11}$",
+          "description": "Optional official 11-character YouTube video ID for synced video playback."
+        },
+        "coverUrl": {
+          "type": "string",
+          "maxLength": 512,
+          "pattern": "^https://.+",
+          "description": "Optional HTTPS album or YouTube thumbnail URL."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "title",
+        "artist",
+        "genre",
+        "bpm",
+        "durationSec",
+        "difficulties",
+        "source",
+        "ownerUid",
+        "ownerName",
+        "playCount",
+        "searchTitle",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SongChart": {
+      "title": "SongChart",
+      "description": "Chart payload loaded on demand per song and difficulty.",
+      "type": "object",
+      "properties": {
+        "songId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "difficulty": {
+          "type": "string",
+          "enum": ["easy", "medium", "hard", "expert"]
+        },
+        "audioSyncOffsetMs": {
+          "type": "number",
+          "description": "Audio sync offset in milliseconds (-2000 to 2000)."
+        },
+        "notes": {
+          "type": "array",
+          "description": "Array of chart note objects (bounded to <= 4000)."
+        },
+        "sections": {
+          "type": "array",
+          "description": "Array of named musical sections (bounded to <= 64)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["songId", "ownerUid", "difficulty", "audioSyncOffsetMs", "notes", "sections", "updatedAt"]
+    },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Global score record for a song and difficulty.",
+      "type": "object",
+      "properties": {
+        "songId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "difficulty": {
+          "type": "string",
+          "enum": ["easy", "medium", "hard", "expert"]
+        },
+        "score": {
+          "type": "integer",
+          "description": "Total run score."
+        },
+        "accuracy": {
+          "type": "number",
+          "description": "Hit accuracy percentage (0-100)."
+        },
+        "maxCombo": {
+          "type": "integer",
+          "description": "Maximum streak achieved."
+        },
+        "stars": {
+          "type": "integer",
+          "description": "Star rating (1-5)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["songId", "uid", "displayName", "difficulty", "score", "accuracy", "maxCombo", "stars", "createdAt"]
+    },
+    "SavedSng": {
+      "title": "SavedSng",
+      "description": "Private per-user enchor.us .sng track reference (metadata + md5 hash only; audio and chart binaries remain cached locally in IndexedDB).",
+      "type": "object",
+      "properties": {
+        "md5": {
+          "type": "string",
+          "minLength": 32,
+          "maxLength": 32,
+          "pattern": "^[a-f0-9]{32}$",
+          "description": "Lowercase 32-char hex MD5 hash referencing the official .sng file."
+        },
+        "ownerUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the account that saved this track."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140,
+          "description": "Song title."
+        },
+        "artist": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Artist name."
+        },
+        "genre": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 48,
+          "description": "Musical genre label."
+        },
+        "charter": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "Optional chart author name."
+        },
+        "bpm": {
+          "type": "number",
+          "description": "Primary tempo in BPM (40-320)."
+        },
+        "durationSec": {
+          "type": "number",
+          "description": "Track duration in seconds (5-1800)."
+        },
+        "difficulties": {
+          "type": "array",
+          "description": "Bounded list of available guitar difficulties (easy, medium, hard, expert)."
+        },
+        "coverUrl": {
+          "type": "string",
+          "maxLength": 512,
+          "pattern": "^https://.+",
+          "description": "Optional HTTPS album art thumbnail URL."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "md5",
+        "ownerUid",
+        "title",
+        "artist",
+        "genre",
+        "bpm",
+        "durationSec",
+        "difficulties",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CharacterPreset": {
+      "title": "CharacterPreset",
+      "description": "Compact private 3D rockstar character customization preset stored under the user's Google account (zero images/base64 blobs).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "isActive": { "type": "boolean" },
+        "bodyType": { "type": "string", "enum": ["slim", "athletic", "heavy"] },
+        "skinTone": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+        "faceStyle": { "type": "string", "enum": ["clean", "corpse", "glam", "scar"] },
+        "hairStyle": { "type": "string", "enum": ["spiky", "long", "mohawk", "pompadour", "dreads", "bandana"] },
+        "hairColor": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+        "hairHighlight": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+        "outfitStyle": { "type": "string", "enum": ["leather_jacket", "denim_vest", "gothic_coat", "grunge_tank", "glam_coat"] },
+        "outfitPrimary": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+        "outfitSecondary": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+        "pantsColor": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+        "bootColor": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+        "eyewear": { "type": "string", "enum": ["none", "aviator", "round", "visor"] },
+        "headwear": { "type": "string", "enum": ["none", "tophat", "cowboy", "beanie", "crown"] },
+        "gearStyle": { "type": "string", "enum": ["none", "wristbands", "bullet_belt", "chains"] },
+        "metalTone": { "type": "string", "enum": ["silver", "gold", "dark"] },
+        "guitarShape": { "type": "string", "enum": ["singlecut", "flying_v", "explorer", "doublecut", "radical"] },
+        "guitarBodyColor": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+        "guitarAccentColor": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+        "guitarFinish": { "type": "string", "enum": ["matte", "gloss", "metallic"] },
+        "strapColor": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "ownerUid", "name", "isActive",
+        "bodyType", "skinTone", "faceStyle",
+        "hairStyle", "hairColor", "hairHighlight",
+        "outfitStyle", "outfitPrimary", "outfitSecondary", "pantsColor", "bootColor",
+        "eyewear", "headwear", "gearStyle", "metalTone",
+        "guitarShape", "guitarBodyColor", "guitarAccentColor", "guitarFinish", "strapColor",
+        "createdAt", "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Public player profiles keyed by Firebase Auth UID. No PII stored."
+    },
+    "/users/{userId}/savedSngs/{md5}": {
+      "schema": { "$ref": "#/entities/SavedSng" },
+      "description": "Private per-user saved enchor.us .sng references linked to Google account."
+    },
+    "/users/{userId}/characters/{characterId}": {
+      "schema": { "$ref": "#/entities/CharacterPreset" },
+      "description": "Private per-user saved 3D rockstar presets."
+    },
+    "/songs/{songId}": {
+      "schema": { "$ref": "#/entities/Song" },
+      "description": "Paginated song catalog metadata."
+    },
+    "/songs/{songId}/charts/{difficulty}": {
+      "schema": { "$ref": "#/entities/SongChart" },
+      "description": "Individual chart data per song and difficulty."
+    },
+    "/songs/{songId}/leaderboard/{entryId}": {
+      "schema": { "$ref": "#/entities/LeaderboardEntry" },
+      "description": "Public leaderboard entries per song."
+    }
+  }
+}

@@ -1,0 +1,415 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidMd5(md5) {
+      return md5 is string && md5.size() == 32 && md5.matches('^[a-f0-9]{32}$');
+    }
+
+    function isValidDifficulty(diff) {
+      return diff is string && diff in ['easy', 'medium', 'hard', 'expert'];
+    }
+
+    function isHexColor(val) {
+      return val is string && val.size() == 7 && val.matches('^#[0-9a-fA-F]{6}$');
+    }
+
+    function isValidCharId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 64 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'totalScore', 'songsPlayed', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'photoURL', 'totalScore', 'songsPlayed', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == userId && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 64
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 512))
+        && data.totalScore is int && data.totalScore >= 0 && data.totalScore <= 1000000000
+        && data.songsPlayed is int && data.songsPlayed >= 0 && data.songsPlayed <= 1000000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSong(data) {
+      return data.keys().hasAll([
+          'title', 'artist', 'genre', 'bpm', 'durationSec', 'difficulties',
+          'source', 'ownerUid', 'ownerName', 'playCount', 'searchTitle',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'title', 'artist', 'genre', 'bpm', 'durationSec', 'difficulties',
+          'source', 'ownerUid', 'ownerName', 'playCount', 'searchTitle',
+          'youtubeVideoId', 'coverUrl', 'createdAt', 'updatedAt'
+        ])
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.artist is string && data.artist.size() >= 1 && data.artist.size() <= 100
+        && data.genre is string && data.genre.size() >= 1 && data.genre.size() <= 40
+        && (data.bpm is int || data.bpm is float) && data.bpm >= 40 && data.bpm <= 320
+        && (data.durationSec is int || data.durationSec is float) && data.durationSec >= 5 && data.durationSec <= 900
+        && data.difficulties is list && data.difficulties.size() >= 1 && data.difficulties.size() <= 4
+        && data.difficulties.hasOnly(['easy', 'medium', 'hard', 'expert'])
+        && data.source is string && data.source in ['official', 'community', 'ai']
+        && data.ownerUid is string && isValidId(data.ownerUid)
+        && data.ownerName is string && data.ownerName.size() >= 1 && data.ownerName.size() <= 64
+        && data.playCount is int && data.playCount >= 0 && data.playCount <= 100000000
+        && data.searchTitle is string && data.searchTitle.size() >= 1 && data.searchTitle.size() <= 220
+        && (!('youtubeVideoId' in data) || (
+          data.youtubeVideoId is string
+          && data.youtubeVideoId.size() == 11
+          && data.youtubeVideoId.matches('^[a-zA-Z0-9_\\-]{11}$')
+        ))
+        && (!('coverUrl' in data) || (
+          data.coverUrl is string
+          && data.coverUrl.size() >= 1
+          && data.coverUrl.size() <= 512
+          && data.coverUrl.matches('^https://.+')
+        ))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSongChart(data, songId, difficulty) {
+      return data.keys().hasAll([
+          'songId', 'ownerUid', 'difficulty', 'audioSyncOffsetMs',
+          'notes', 'sections', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'songId', 'ownerUid', 'difficulty', 'audioSyncOffsetMs',
+          'notes', 'sections', 'updatedAt'
+        ])
+        && data.songId is string && data.songId == songId && isValidId(data.songId)
+        && data.ownerUid is string && isValidId(data.ownerUid)
+        && data.difficulty is string && data.difficulty == difficulty && isValidDifficulty(data.difficulty)
+        && (data.audioSyncOffsetMs is int || data.audioSyncOffsetMs is float)
+        && data.audioSyncOffsetMs >= -2000 && data.audioSyncOffsetMs <= 2000
+        && data.notes is list && data.notes.size() <= 4000
+        && (data.notes.size() == 0 || data.notes[0] is map)
+        && data.sections is list && data.sections.size() <= 64
+        && (data.sections.size() == 0 || data.sections[0] is map)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLeaderboardEntry(data, songId) {
+      return data.keys().hasAll([
+          'songId', 'uid', 'displayName', 'difficulty',
+          'score', 'accuracy', 'maxCombo', 'stars', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'songId', 'uid', 'displayName', 'difficulty',
+          'score', 'accuracy', 'maxCombo', 'stars', 'createdAt'
+        ])
+        && data.songId is string && data.songId == songId && isValidId(data.songId)
+        && data.uid is string && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 64
+        && data.difficulty is string && isValidDifficulty(data.difficulty)
+        && data.score is int && data.score >= 0 && data.score <= 5000000
+        && (data.accuracy is int || data.accuracy is float) && data.accuracy >= 0 && data.accuracy <= 100
+        && data.maxCombo is int && data.maxCombo >= 0 && data.maxCombo <= 10000
+        && data.stars is int && data.stars >= 0 && data.stars <= 5
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSavedSng(data, userId, md5) {
+      return data.keys().hasAll([
+          'md5', 'ownerUid', 'title', 'artist', 'genre',
+          'bpm', 'durationSec', 'difficulties', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'md5', 'ownerUid', 'title', 'artist', 'genre', 'charter',
+          'bpm', 'durationSec', 'difficulties', 'coverUrl', 'createdAt', 'updatedAt'
+        ])
+        && data.md5 is string && data.md5 == md5 && isValidMd5(data.md5)
+        && data.ownerUid is string && data.ownerUid == userId && isValidId(data.ownerUid)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && data.artist is string && data.artist.size() >= 1 && data.artist.size() <= 120
+        && data.genre is string && data.genre.size() >= 1 && data.genre.size() <= 48
+        && (!('charter' in data) || (data.charter is string && data.charter.size() <= 64))
+        && (data.bpm is int || data.bpm is float) && data.bpm >= 40 && data.bpm <= 320
+        && (data.durationSec is int || data.durationSec is float) && data.durationSec >= 5 && data.durationSec <= 1800
+        && data.difficulties is list && data.difficulties.size() >= 1 && data.difficulties.size() <= 4
+        && data.difficulties.hasOnly(['easy', 'medium', 'hard', 'expert'])
+        && (!('coverUrl' in data) || (
+          data.coverUrl is string
+          && data.coverUrl.size() >= 1
+          && data.coverUrl.size() <= 512
+          && data.coverUrl.matches('^https://.+')
+        ))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCharacterPreset(data, userId, characterId) {
+      return data.keys().hasAll([
+          'id', 'ownerUid', 'name', 'isActive',
+          'bodyType', 'skinTone', 'faceStyle',
+          'hairStyle', 'hairColor', 'hairHighlight',
+          'outfitStyle', 'outfitPrimary', 'outfitSecondary', 'pantsColor', 'bootColor',
+          'eyewear', 'headwear', 'gearStyle', 'metalTone',
+          'guitarShape', 'guitarBodyColor', 'guitarAccentColor', 'guitarFinish', 'strapColor',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerUid', 'name', 'isActive',
+          'bodyType', 'skinTone', 'faceStyle',
+          'hairStyle', 'hairColor', 'hairHighlight',
+          'outfitStyle', 'outfitPrimary', 'outfitSecondary', 'pantsColor', 'bootColor',
+          'eyewear', 'headwear', 'gearStyle', 'metalTone',
+          'guitarShape', 'guitarBodyColor', 'guitarAccentColor', 'guitarFinish', 'strapColor',
+          'createdAt', 'updatedAt'
+        ])
+        && data.id is string && data.id == characterId && isValidCharId(data.id)
+        && data.ownerUid is string && data.ownerUid == userId && isValidId(data.ownerUid)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 40
+        && data.isActive is bool
+        && data.bodyType is string && data.bodyType in ['slim', 'athletic', 'heavy']
+        && isHexColor(data.skinTone)
+        && data.faceStyle is string && data.faceStyle in ['clean', 'corpse', 'glam', 'scar']
+        && data.hairStyle is string && data.hairStyle in ['spiky', 'long', 'mohawk', 'pompadour', 'dreads', 'bandana']
+        && isHexColor(data.hairColor)
+        && isHexColor(data.hairHighlight)
+        && data.outfitStyle is string && data.outfitStyle in ['leather_jacket', 'denim_vest', 'gothic_coat', 'grunge_tank', 'glam_coat']
+        && isHexColor(data.outfitPrimary)
+        && isHexColor(data.outfitSecondary)
+        && isHexColor(data.pantsColor)
+        && isHexColor(data.bootColor)
+        && data.eyewear is string && data.eyewear in ['none', 'aviator', 'round', 'visor']
+        && data.headwear is string && data.headwear in ['none', 'tophat', 'cowboy', 'beanie', 'crown']
+        && data.gearStyle is string && data.gearStyle in ['none', 'wristbands', 'bullet_belt', 'chains']
+        && data.metalTone is string && data.metalTone in ['silver', 'gold', 'dark']
+        && data.guitarShape is string && data.guitarShape in ['singlecut', 'flying_v', 'explorer', 'doublecut', 'radical']
+        && isHexColor(data.guitarBodyColor)
+        && isHexColor(data.guitarAccentColor)
+        && data.guitarFinish is string && data.guitarFinish in ['matte', 'gloss', 'metallic']
+        && isHexColor(data.strapColor)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isVerified()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserProfile(incoming(), userId)
+        && incoming().totalScore == 0
+        && incoming().songsPlayed == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerified()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'updatedAt'])
+          || (
+            incoming().diff(existing()).affectedKeys().hasOnly(['totalScore', 'songsPlayed', 'updatedAt'])
+            && incoming().songsPlayed == existing().songsPlayed + 1
+            && incoming().totalScore >= existing().totalScore
+            && incoming().totalScore <= existing().totalScore + 5000000
+          )
+        );
+
+      allow delete: if false;
+
+      match /savedSngs/{md5} {
+        allow get: if isVerified()
+          && isValidId(userId)
+          && isValidMd5(md5)
+          && request.auth.uid == userId;
+
+        allow list: if isVerified()
+          && request.auth.uid == userId
+          && resource.data.ownerUid == request.auth.uid;
+
+        allow create: if isVerified()
+          && isValidId(userId)
+          && isValidMd5(md5)
+          && request.auth.uid == userId
+          && isValidSavedSng(incoming(), userId, md5)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+
+        allow update: if isVerified()
+          && isValidId(userId)
+          && isValidMd5(md5)
+          && request.auth.uid == userId
+          && isValidSavedSng(incoming(), userId, md5)
+          && incoming().md5 == existing().md5
+          && incoming().ownerUid == existing().ownerUid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'artist', 'genre', 'charter', 'bpm',
+            'durationSec', 'difficulties', 'coverUrl', 'updatedAt'
+          ]);
+
+        allow delete: if isVerified()
+          && isValidId(userId)
+          && isValidMd5(md5)
+          && request.auth.uid == userId
+          && existing().ownerUid == request.auth.uid;
+      }
+
+      match /characters/{characterId} {
+        allow get: if isVerified()
+          && isValidId(userId)
+          && isValidCharId(characterId)
+          && request.auth.uid == userId;
+
+        allow list: if isVerified()
+          && request.auth.uid == userId
+          && resource.data.ownerUid == request.auth.uid;
+
+        allow create: if isVerified()
+          && isValidId(userId)
+          && isValidCharId(characterId)
+          && request.auth.uid == userId
+          && isValidCharacterPreset(incoming(), userId, characterId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+
+        allow update: if isVerified()
+          && isValidId(userId)
+          && isValidCharId(characterId)
+          && request.auth.uid == userId
+          && isValidCharacterPreset(incoming(), userId, characterId)
+          && incoming().id == existing().id
+          && incoming().ownerUid == existing().ownerUid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'isActive',
+            'bodyType', 'skinTone', 'faceStyle',
+            'hairStyle', 'hairColor', 'hairHighlight',
+            'outfitStyle', 'outfitPrimary', 'outfitSecondary', 'pantsColor', 'bootColor',
+            'eyewear', 'headwear', 'gearStyle', 'metalTone',
+            'guitarShape', 'guitarBodyColor', 'guitarAccentColor', 'guitarFinish', 'strapColor',
+            'updatedAt'
+          ]);
+
+        allow delete: if isVerified()
+          && isValidId(userId)
+          && isValidCharId(characterId)
+          && request.auth.uid == userId
+          && existing().ownerUid == request.auth.uid;
+      }
+    }
+
+    match /songs/{songId} {
+      allow get: if isValidId(songId);
+      allow list: if resource.data.source in ['official', 'community', 'ai'];
+
+      allow create: if isVerified()
+        && isValidId(songId)
+        && isValidSong(incoming())
+        && incoming().ownerUid == request.auth.uid
+        && incoming().playCount == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerified()
+        && isValidId(songId)
+        && isValidSong(incoming())
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (
+            existing().ownerUid == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'artist', 'genre', 'bpm', 'durationSec', 'difficulties',
+              'source', 'ownerName', 'searchTitle', 'youtubeVideoId', 'coverUrl', 'updatedAt'
+            ])
+          )
+          || (
+            incoming().diff(existing()).affectedKeys().hasOnly(['playCount', 'updatedAt'])
+            && incoming().playCount == existing().playCount + 1
+          )
+        );
+
+      allow delete: if isVerified()
+        && isValidId(songId)
+        && existing().ownerUid == request.auth.uid;
+
+      match /charts/{difficulty} {
+        allow get: if isValidId(songId) && isValidDifficulty(difficulty);
+        allow list: if resource.data.difficulty in ['easy', 'medium', 'hard', 'expert'];
+
+        allow create: if isVerified()
+          && isValidId(songId)
+          && isValidDifficulty(difficulty)
+          && isValidSongChart(incoming(), songId, difficulty)
+          && incoming().ownerUid == request.auth.uid
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/songs/$(songId))
+          && get(/databases/$(database)/documents/songs/$(songId)).data.ownerUid == request.auth.uid;
+
+        allow update: if isVerified()
+          && isValidId(songId)
+          && isValidDifficulty(difficulty)
+          && isValidSongChart(incoming(), songId, difficulty)
+          && existing().ownerUid == request.auth.uid
+          && incoming().ownerUid == existing().ownerUid
+          && incoming().songId == existing().songId
+          && incoming().difficulty == existing().difficulty
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'audioSyncOffsetMs', 'notes', 'sections', 'updatedAt'
+          ])
+          && exists(/databases/$(database)/documents/songs/$(songId))
+          && get(/databases/$(database)/documents/songs/$(songId)).data.ownerUid == request.auth.uid;
+
+        allow delete: if isVerified()
+          && isValidId(songId)
+          && isValidDifficulty(difficulty)
+          && existing().ownerUid == request.auth.uid;
+      }
+
+      match /leaderboard/{entryId} {
+        allow get: if isValidId(songId) && isValidId(entryId);
+        allow list: if resource.data.difficulty in ['easy', 'medium', 'hard', 'expert'];
+
+        allow create: if isVerified()
+          && isValidId(songId)
+          && isValidId(entryId)
+          && isValidLeaderboardEntry(incoming(), songId)
+          && incoming().uid == request.auth.uid
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/songs/$(songId));
+
+        allow update: if false;
+        allow delete: if false;
+      }
+    }
+  }
+}

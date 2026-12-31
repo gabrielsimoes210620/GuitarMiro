@@ -1,0 +1,6 @@
+{
+  "name": "RiffForge",
+  "description": "Jogo de ritmo 3D de guitarra em palco de rock com gerador de charts por IA via MIDI, editor de tablaturas, biblioteca na nuvem, ranking global e duelo online.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
